@@ -32,6 +32,7 @@ case "${1:-}" in
     mkdir "$tmp/iso"
     # tracked files plus untracked-but-not-ignored files, current working tree contents
     (cd "$ROOT" && git ls-files -co --exclude-standard -z | xargs -0 zip -q -@ "$tmp/iso/tiny10.zip")
+    ssh_ "rm -rf /root/tiny10-transfer-src"
     scp -q -o BatchMode=yes -r "$tmp/iso" "$NODE:/root/tiny10-transfer-src"
     ssh_ "set -e; qm set $VMID --ide2 none >/dev/null; genisoimage -quiet -J -r -V TINY10XFER -o /var/lib/vz/template/iso/tiny10-transfer.iso /root/tiny10-transfer-src; rm -rf /root/tiny10-transfer-src; qm set $VMID --ide2 local:iso/tiny10-transfer.iso,media=cdrom >/dev/null; sleep 6"
     guest_ps '$d=(Get-Volume | ? FileSystemLabel -eq "TINY10XFER").DriveLetter; if(-not $d){throw "transfer CD not found"}; Remove-Item C:\work\tiny10 -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force C:\work\tiny10 | Out-Null; Expand-Archive "${d}:\tiny10.zip" C:\work\tiny10 -Force; "pushed " + (Get-ChildItem C:\work\tiny10 -Recurse -File | Measure-Object).Count + " files"'

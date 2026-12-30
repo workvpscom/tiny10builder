@@ -33,7 +33,7 @@ zstd -t "$ARCHIVE"
 require_lvm_free_gb "$STORAGE" 40
 
 qmrestore "$ARCHIVE" "$NEWVMID" --storage "$STORAGE" --unique 1
-if qm config "$NEWVMID" | grep -Eq '^template: 1'; then die "restored VM $NEWVMID is a template; refusing to continue" 1; fi
+if grep -Eq '^template: 1' < <(qm config "$NEWVMID"); then die "restored VM $NEWVMID is a template; refusing to continue" 1; fi
 qm set "$NEWVMID" --name "$NAME"
 
 cat <<NEXT

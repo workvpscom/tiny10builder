@@ -77,6 +77,22 @@ valid_vm_name() {
   esac
 }
 
+# vm_generation <vmid>: prints the vmgenid of the VM, which differs for every created or restored VM.
+vm_generation() {
+  local config id
+  config=$(qm config "$1") || die "cannot read the config of VM $1"
+  id=$(sed -n 's/^vmgenid: //p' <<<"$config")
+  [ -n "$id" ] || die "VM $1 has no vmgenid"
+  printf '%s\n' "$id"
+}
+
+# record_vm <vmid> <release-dir>: marks the VM as part of the release, so that clean-release.sh may delete it.
+record_vm() {
+  local id
+  id=$(vm_generation "$1") || exit $?
+  printf '%s %s\n' "$1" "$id" >>"$2/vms"
+}
+
 # scsi0_volume <vmid> [qm-config-file]: prints the scsi0 volume id (e.g. local-lvm:vm-9210-disk-1) taken from
 # `qm config` (or the given file). Dies (exit 1) when the VM has no `scsi0: <storage>:vm-<vmid>-disk-<N>` line.
 scsi0_volume() {

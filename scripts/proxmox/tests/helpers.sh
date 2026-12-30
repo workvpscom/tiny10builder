@@ -89,6 +89,7 @@ exit 0
 EOF2
   cat >"$STUB_DIR/sha256sum" <<'EOF2'
 #!/bin/bash
+[ $# -gt 0 ] || exec shasum -a 256
 for f in "$@"; do
   case "$f" in
     /dev/*) echo "$(cat "$STUB_DIR/diskhash")  $f" ;;

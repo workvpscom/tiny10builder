@@ -1,0 +1,130 @@
+# Local entry points for tiny10builder. The repository has no CI and no git hooks; run `task check` before a PR.
+# Release: task release:build VERSION=v4, finish Windows Setup in the console, then task release:finish VERSION=v4 PREVIOUS=v3.
+version: '3'
+
+set: [errexit, nounset, pipefail]
+silent: true
+dotenv: ['.env.local', '.env']
+
+vars:
+  SOURCE_VMID: '{{.SOURCE_VMID | default "9210"}}'
+  ACCEPT_VMID: '{{.ACCEPT_VMID | default "9211"}}'
+  DUMP_DIR: '{{.DUMP_DIR | default "/var/lib/vz/dump"}}'
+  ON_NODE: bash scripts/proxmox/node.sh
+
+tasks:
+  default:
+    desc: List the available tasks
+    cmds: [task --list]
+
+  lint:
+    desc: Check the shell scripts
+    cmds:
+      - shellcheck -x -S warning scripts/proxmox/*.sh scripts/proxmox/tests/*.sh scripts/dev/*.sh
+
+  test:
+    desc: Run the tests that work on every OS
+    deps: [test:proxmox, test:cloudbase]
+
+  test:proxmox:
+    desc: Test the Proxmox scripts with stubbed commands
+    cmds: [bash scripts/proxmox/tests/run.sh]
+
+  test:cloudbase:
+    desc: Test the Cloudbase-Init plugin
+    cmds: [uv run --no-project python -m unittest discover -s tests/cloudbase]
+
+  test:windows:
+    desc: Run the .NET tests on the Windows build VM
+    preconditions: [&node { sh: 'test -n "${NODE:-}"', msg: 'Set NODE in .env.local (see .env.example)' }]
+    cmds:
+      - bash scripts/dev/builder-vm.sh start
+      - bash scripts/dev/build-remote.sh test
+
+  check:
+    desc: Run every local check (lint and test)
+    deps: [lint, test]
+
+  builder:start:
+    desc: Start the Windows build VM 9200
+    preconditions: [*node]
+    cmds: [bash scripts/dev/builder-vm.sh start]
+
+  builder:stop:
+    desc: Shut down the Windows build VM 9200
+    preconditions: [*node]
+    cmds: [bash scripts/dev/builder-vm.sh stop]
+
+  build:
+    desc: Build the ISO on the build VM and copy it to the node (VERSION=v4)
+    requires: { vars: [VERSION] }
+    preconditions: [*node, &version { sh: '[[ {{.VERSION | shellQuote}} =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]', msg: 'VERSION may only contain letters, digits, dots and hyphens' }]
+    cmds:
+      - bash scripts/dev/builder-vm.sh start
+      - bash scripts/dev/build-remote.sh iso
+      - bash scripts/dev/fetch-iso.sh {{.VERSION}}
+      - bash scripts/dev/builder-vm.sh stop
+
+  vm:create:
+    desc: Create the source VM and boot it into Windows Setup (VERSION=v4)
+    requires: { vars: [VERSION] }
+    preconditions: [*node, *version]
+    cmds: ['{{.ON_NODE}} boot-source.sh {{.SOURCE_VMID}} local:iso/tiny10-core-proxmox-win10-{{.VERSION}}.iso']
+
+  vm:seal:
+    desc: Wait for Sysprep to finish, then inspect and back up the source VM (VERSION=v4)
+    requires: { vars: [VERSION] }
+    preconditions: [*node, *version]
+    cmds: ['{{.ON_NODE}} seal.sh {{.SOURCE_VMID}} /root/tiny10-release/{{.VERSION}}']
+
+  dump:compress:
+    desc: Recompress the backup at the maximum zstd level (VERSION=v4)
+    requires: { vars: [VERSION] }
+    preconditions: [*node, *version]
+    cmds: ['{{.ON_NODE}} compress.sh "$(bash scripts/proxmox/node.sh archive-path.sh /root/tiny10-release/{{.VERSION}})" /root/tiny10-release/{{.VERSION}}/vzdump-qemu-windows-10-tiny.vma.zst']
+
+  vm:accept:
+    desc: Restore the compressed backup to a test VM and run the acceptance checks (VERSION=v4)
+    requires: { vars: [VERSION] }
+    preconditions: [*node, *version]
+    cmds: ['{{.ON_NODE}} accept.sh /root/tiny10-release/{{.VERSION}}/vzdump-qemu-windows-10-tiny.vma.zst {{.ACCEPT_VMID}} tiny10-accept /root/tiny10-release/{{.VERSION}}']
+
+  dump:publish:
+    desc: Publish the backup to the node and Google Drive, keeping the previous one (VERSION=v4 PREVIOUS=v3)
+    requires: { vars: [VERSION, PREVIOUS] }
+    preconditions: [*node, *version, &previous { sh: '[[ {{.PREVIOUS | shellQuote}} =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]', msg: 'PREVIOUS may only contain letters, digits, dots and hyphens' }]
+    prompt: 'Publish {{.VERSION}} and rename the current template to {{.PREVIOUS}}?'
+    cmds: ['{{.ON_NODE}} publish.sh /root/tiny10-release/{{.VERSION}}/vzdump-qemu-windows-10-tiny.vma.zst {{.PREVIOUS}} {{.DUMP_DIR}} "${REMOTE:-google:templates}"']
+
+  release:build:
+    desc: 'Release step 1: test, build the ISO and boot the source VM (VERSION=v4)'
+    requires: { vars: [VERSION] }
+    preconditions: [*node, *version]
+    cmds:
+      - task: check
+      - task: test:windows
+      - task: build
+        vars: { VERSION: '{{.VERSION}}' }
+      - task: vm:create
+        vars: { VERSION: '{{.VERSION}}' }
+
+  release:finish:
+    desc: 'Release step 2, after Windows Setup: seal, compress, accept and publish (VERSION=v4 PREVIOUS=v3)'
+    requires: { vars: [VERSION, PREVIOUS] }
+    preconditions: [*node, *version, *previous]
+    cmds:
+      - task: vm:seal
+        vars: { VERSION: '{{.VERSION}}' }
+      - task: dump:compress
+        vars: { VERSION: '{{.VERSION}}' }
+      - task: vm:accept
+        vars: { VERSION: '{{.VERSION}}' }
+      - task: dump:publish
+        vars: { VERSION: '{{.VERSION}}', PREVIOUS: '{{.PREVIOUS}}' }
+
+  clean:
+    desc: Delete the test VMs and temporary archives of a published release (VERSION=v4)
+    requires: { vars: [VERSION] }
+    preconditions: [*node, *version]
+    prompt: 'Delete VMs {{.SOURCE_VMID}} and {{.ACCEPT_VMID}} and the temporary archives of {{.VERSION}}?'
+    cmds: ['{{.ON_NODE}} clean-release.sh /root/tiny10-release/{{.VERSION}} {{.DUMP_DIR}} {{.SOURCE_VMID}}:tiny10-src {{.ACCEPT_VMID}}:tiny10-accept']
