@@ -192,7 +192,7 @@ public sealed class ImageOperations : IImageOperations
         PathSafety.RejectReparsePoints(Path.Combine(job, "job.json"));
     }
 
-    private static void Remove(string mount, string relative, Action<string> log, bool privilegesEnabled = false,
+    internal static void Remove(string mount, string relative, Action<string> log, bool privilegesEnabled = false,
         bool turboMode = false, CancellationToken token = default)
     {
         var path = Path.GetFullPath(Path.Combine(mount, relative));

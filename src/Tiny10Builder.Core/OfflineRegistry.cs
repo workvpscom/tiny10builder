@@ -16,6 +16,9 @@ public interface IOfflineRegistry
 [SupportedOSPlatform("windows")]
 public sealed class OfflineRegistry : IOfflineRegistry
 {
+    private static readonly string[] CoreDisabledServices =
+        ["wuauserv", "UsoSvc", "WaaSMedicSvc", "WinDefend", "WdNisSvc", "WdNisDrv", "WdFilter", "Sense"];
+
     public void Apply(string mountDirectory, BuildRecipe recipe, Action<string> log)
     {
         ImageOperations.RequireOwnedMount(mountDirectory);
@@ -30,31 +33,52 @@ public sealed class OfflineRegistry : IOfflineRegistry
         using (var select = system.OpenSubKey("Select"))
             current = select?.GetValue("Current") is int c && c is > 0 and < 1000 ? c : 1;
         var controlSet = $"ControlSet{current:D3}";
+        RegistryKey RootOf(PolicyHive hive) => hive switch { PolicyHive.Software => software, PolicyHive.DefaultUser => user, _ => system };
         foreach (var id in recipe.SelectedOptions)
+        {
             foreach (var value in PolicyCatalog.ForOption(id))
-                Set(value.Hive switch { PolicyHive.Software => software, PolicyHive.DefaultUser => user, _ => system },
-                    value.Key.Replace("{ControlSet}", controlSet, StringComparison.Ordinal), value.Name, value.Value, log);
+                Set(RootOf(value.Hive), value.Key.Replace("{ControlSet}", controlSet, StringComparison.Ordinal), value.Name, value.Value, log);
+            foreach (var removal in PolicyCatalog.RemovalsForOption(id))
+                DeleteValue(RootOf(removal.Hive), removal.Key, removal.Name, log);
+        }
+        DisableServices(system, CleanupCatalog.TargetsFor(recipe.SelectedOptions, OptionKind.Service), log);
+        OfflineScheduledTasks.Remove(mountDirectory, software, CleanupCatalog.TargetsFor(recipe.SelectedOptions, OptionKind.ScheduledTask), log);
         if (recipe.PreferLocalAccount)
             Set(software, @"Microsoft\Windows\CurrentVersion\OOBE", "BypassNRO", 1, log);
         if (recipe.Flavor == BuildFlavor.Core)
         {
-            foreach (var control in system.GetSubKeyNames().Where(key =>
-                         System.Text.RegularExpressions.Regex.IsMatch(key, @"^ControlSet\d{3}$")))
-            {
-                using var services = OpenWriteKey(system, control + @"\Services");
-                var names = services.GetSubKeyNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var name in new[] { "wuauserv", "UsoSvc", "WaaSMedicSvc", "WinDefend", "WdNisSvc", "WdNisDrv", "WdFilter", "Sense" })
-                {
-                    if (!names.Contains(name)) { log($"Not present in {control}: service {name}"); continue; }
-                    Set(system, $@"{control}\Services\{name}", "Start", 4, log);
-                    log($"Core: disabled service {control}\\{name}");
-                }
-            }
+            DisableServices(system, CoreDisabledServices, log);
             Set(software, @"Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoUpdate", 1, log);
             Set(software, @"Policies\Microsoft\Windows\WindowsUpdate", "DisableWindowsUpdateAccess", 1, log);
             Set(software, @"Policies\Microsoft\Windows Defender", "DisableAntiSpyware", 1, log);
             Set(software, @"Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring", 1, log);
         }
+    }
+
+    private static void DisableServices(RegistryKey system, IReadOnlyList<string> serviceNames, Action<string> log)
+    {
+        if (serviceNames.Count == 0) return;
+        foreach (var control in system.GetSubKeyNames().Where(key =>
+                     System.Text.RegularExpressions.Regex.IsMatch(key, @"^ControlSet\d{3}$")))
+        {
+            using var services = OpenWriteKey(system, control + @"\Services");
+            var present = services.GetSubKeyNames().ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var name in serviceNames)
+            {
+                if (!present.Contains(name)) { log($"Not present in {control}: service {name}"); continue; }
+                Set(system, $@"{control}\Services\{name}", "Start", 4, log);
+                log($"Disabled service {control}\\{name}");
+            }
+        }
+    }
+
+    private static void DeleteValue(RegistryKey root, string path, string name, Action<string> log)
+    {
+        using (var existing = root.OpenSubKey(path))
+            if (existing?.GetValue(name) is null) { log($"Not present: {path}\\{name}"); return; }
+        using var key = OpenWriteKey(root, path);
+        key.DeleteValue(name);
+        log($"Registry value removed: {path}\\{name}");
     }
 
     private static void Set(RegistryKey root, string path, string name, object value, Action<string> log)

@@ -24,7 +24,7 @@ Các trường recipe đã dùng (recipe đầy đủ và hợp lệ có ở [re
 | `Flavor` | `Core` |
 | `Mode` | `Tiny11Core` |
 | `CoreAcknowledged` | `true` |
-| `SelectedOptions` | 30 option của `CleanupCatalog.ForMode(Tiny11Core)`, liệt kê trong file ví dụ |
+| `SelectedOptions` | 43 option của `CleanupCatalog.ForMode(Tiny11Core)`, liệt kê trong file ví dụ |
 | `RemoveRedundantData` | `true` |
 | `TemplateProfile` | `ProxmoxCloudbaseInit` |
 | `Compression` | `Recovery` |

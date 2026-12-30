@@ -24,7 +24,7 @@ Recipe fields used (a complete, valid example is [recipe.proxmox-core.json](reci
 | `Flavor` | `Core` |
 | `Mode` | `Tiny11Core` |
 | `CoreAcknowledged` | `true` |
-| `SelectedOptions` | the 30 options of `CleanupCatalog.ForMode(Tiny11Core)`, listed in the example file |
+| `SelectedOptions` | the 43 options of `CleanupCatalog.ForMode(Tiny11Core)`, listed in the example file |
 | `RemoveRedundantData` | `true` |
 | `TemplateProfile` | `ProxmoxCloudbaseInit` |
 | `Compression` | `Recovery` |

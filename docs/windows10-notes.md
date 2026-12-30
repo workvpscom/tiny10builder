@@ -45,3 +45,12 @@ DISM on the real `Win10_22H2_English_x64v1.iso` reports the Pro image (index 6) 
 Rule: accept `Version.Major == 10`, build 19041 to 19045 inclusive, Client, x64. Reject Windows 11 (22000+), builds below 19041 (18363, 17763), builds above 19045, x86/arm64 and Server. `ToolLocator.ServicingBase` maps 19041-19045 to 19041.
 
 Host tool facts (Task 3c): on the Windows 10 build host the DISM banner reads `Version: 10.0.19041.844`, but the inbox servicing DLLs (`dismcore.dll` / `DismApi.dll`) carry the legacy file version `6.2.19041.746`. `ToolLocator.NormalizeToolVersion` therefore treats a tool version with Major 6, Minor 2 and Build >= 10240 as `10.0.<Build>.<Revision>` before `EnsureServicingVersion` compares it with the image; genuine Windows 8/8.1 tools (Build < 10240) are still rejected.
+
+## Leftover cleanup
+
+- News and Interests on Windows 10 is controlled by `Policies\Microsoft\Windows\Windows Feeds\EnableFeeds`. `Policies\Microsoft\Dsh\AllowNewsAndInterests` applies to Windows 11 only, so the v1 ISO still shows the taskbar feed.
+- The provisioned package `Microsoft.MSPaint` is Paint 3D. Classic Paint is the capability `Microsoft.Windows.MSPaint~~~~0.0.1.0` and is kept.
+- Core also removes the Store, App Installer, Camera, Quick Assist, Hello Face, Fax and Scan, PowerShell 2.0 and the Internet Printing Client; disables the Xbox, `DiagTrack`, `MapsBroker`, `lfsvc`, `WerSvc` and `SysMain` services; and removes telemetry, maps, Family Safety and Xbox scheduled tasks.
+- Photos, media codecs, Calculator, Snip & Sketch, `WSearch`, `Spooler`, `VSS`, `W32Time` and OpenSSH Client are kept.
+- The Core option set grew from 30 to 43 options. Recipes and interrupted jobs created with the old set must be recreated from `recipe.proxmox-core.json`.
+- The sizes, hashes and acceptance results in `proxmox-template.md` were measured on the v1 ISO, before this change.
