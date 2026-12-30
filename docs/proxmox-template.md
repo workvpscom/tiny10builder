@@ -10,6 +10,28 @@ The delivered archive is an **ordinary VM backup**, not a Proxmox template. Rest
 
 > Core removes WinSxS components and WinRE, and disables the Windows Update and Defender services and policies; the removal is irreversible. A Core image cannot be serviced after the build. Licensing and activation remain the operator's responsibility.
 
+## Current release (v3)
+
+The other measurements in this document come from the v1 ISO. v3 is a full rebuild with the [leftover cleanup](windows10-notes.md#leftover-cleanup), installed, sealed, backed up and restored with the same scripts.
+
+| Artefact | Size | SHA-256 |
+| --- | --- | --- |
+| `tiny10-core-proxmox-win10-v3.iso` | 3,024,857,088 bytes | `AE941F24076A410A58E36E859A92EE7011F198BF881ABEADA89953CACE651AEE` |
+| `vzdump-qemu-9212-2026_12_30-20_19_58.vma.zst` | 3,016,001,742 bytes | `555df82eba6787bc6c1d90776435de72a426b41abff4166aaf1ae86489baf61e` |
+
+| Check on the restored v3 VM | Result |
+| --- | --- |
+| Taskbar | Start, Search icon, Edge and File Explorer; no News and Interests, Meet Now, Cortana or Task View |
+| `CleanupLeftovers` | Passed: no listed app, service or scheduled task remains |
+| Account lockout | threshold `Never`; the right password is accepted over RDP after 12 wrong ones |
+| Remote Desktop | after disabling the service, policy and firewall rules, a reboot restores all of them and NLA authentication succeeds |
+| Cloudbase-Init | hostname and password applied, DHCP network |
+| Edge | headless probe Passed |
+
+Not repeated on v3: static IP, day-2 changes and disk growth. RDP was checked with `xfreerdp +auth-only`, not a full desktop session.
+
+> Account lockout is off and Remote Desktop is always on, so Windows does not throttle password guessing. Use a strong password and restrict TCP 3389 upstream.
+
 ## Build the ISO
 
 Build on a Windows 10 host with the .NET 8 SDK and DISM. The measured run used a Windows 10 Pro 19045 VM (4 vCPU, 8 GB, DISM 10.0.19041.844, .NET SDK 8.0.400).

@@ -57,4 +57,4 @@ Host tool facts (Task 3c): on the Windows 10 build host the DISM banner reads `V
 - Account lockout is turned off (`net accounts /lockoutthreshold:0`), so password guessing over RDP is not throttled. Use a strong password and restrict TCP 3389 upstream.
 - Sysprep generalize (`PfSvSysprepCleanup` in `sysmain.dll`) sets `SysMain` back to automatic start, so `Initialize-Clone.ps1` disables it again on each clone.
 - The acceptance `EdgeProbe` runs as SYSTEM. Edge 159, which Edge updates itself to when the VM is online, exits with code 1002 there and the probe reports `Passed: false`, on the v1 image too. Check Edge in a signed-in Administrator session instead.
-- The sizes, hashes and acceptance results in `proxmox-template.md` were measured on the v1 ISO, before this change.
+- Results for the ISO with this cleanup are in the "Current release (v3)" section of `proxmox-template.md`; the other measurements there are from v1.
