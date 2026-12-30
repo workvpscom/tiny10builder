@@ -10,6 +10,17 @@ Archive giao ra là một **bản backup VM thông thường**, không phải Pr
 
 > Core gỡ các thành phần WinSxS và WinRE, đồng thời vô hiệu hoá service và policy của Windows Update và Defender; việc gỡ này không đảo ngược được. Image Core không thể servicing sau khi build. Licensing và activation là trách nhiệm của người vận hành.
 
+## Phát hành bằng Task
+
+`Taskfile.yaml` chạy toàn bộ quy trình trong tài liệu này từ máy dev. Cài [Task](https://taskfile.dev), `uv` và `shellcheck`, chép `.env.example` thành `.env.local` rồi đặt `NODE`. VM build 9200 cần .NET 8 SDK và media Windows đã giải nén tại `C:\work\iso`; `rclone` phải được cấu hình trên node.
+
+1. `task release:build VERSION=v4` chạy test, build ISO, chép ISO sang node và boot VM nguồn 9210 vào Windows Setup.
+2. Trong console Proxmox, chấp nhận license và chọn Custom install lên đĩa 20 GB. VM tự cài, tự seal rồi tắt.
+3. `task release:finish VERSION=v4 PREVIOUS=v3` kiểm tra và backup VM, nén archive, restore ra VM thử 9211, chạy nghiệm thu rồi phát hành. Lệnh hỏi lại trước khi phát hành và giữ template hiện tại dưới tên `...-v3.vma.zst`.
+4. `task clean VERSION=v4` xoá hai VM và archive tạm sau khi phát hành. Bằng chứng được giữ trong `/root/tiny10-release/v4`.
+
+Mỗi bước cũng là một task riêng; chạy `task` để xem danh sách. Nếu một bước lỗi, xử lý nguyên nhân rồi chạy tiếp bằng các task riêng. Đổi VMID bằng `SOURCE_VMID=` và `ACCEPT_VMID=`.
+
 ## Bản phát hành hiện tại (v3)
 
 Các số đo khác trong tài liệu này lấy từ ISO v1. v3 là bản build lại hoàn chỉnh kèm phần [dọn thành phần còn sót](windows10-notes.md#leftover-cleanup), được cài, seal, backup và restore bằng cùng bộ script.
@@ -17,7 +28,9 @@ Các số đo khác trong tài liệu này lấy từ ISO v1. v3 là bản build
 | Artefact | Kích thước | SHA-256 |
 | --- | --- | --- |
 | `tiny10-core-proxmox-win10-v3.iso` | 3,024,857,088 byte | `AE941F24076A410A58E36E859A92EE7011F198BF881ABEADA89953CACE651AEE` |
-| `vzdump-qemu-9212-2026_12_30-20_19_58.vma.zst` | 3,016,001,742 byte | `555df82eba6787bc6c1d90776435de72a426b41abff4166aaf1ae86489baf61e` |
+| `vzdump-qemu-windows-10-tiny.vma.zst` | 2,229,040,485 byte | `a4aa97f07d4f611f2e7f636063247c11217905043d9749bba21cbaf83b5cb529` |
+
+Archive phát hành là bản backup được nén lại bằng `zstd --ultra -22`: nhỏ hơn 26% so với bản backup gốc 3,016,001,742 byte, nội dung sau giải nén giống hệt. `qmrestore` không cần thêm tuỳ chọn.
 
 | Kiểm tra trên VM v3 đã restore | Kết quả |
 | --- | --- |

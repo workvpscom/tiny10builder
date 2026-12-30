@@ -10,6 +10,17 @@ The delivered archive is an **ordinary VM backup**, not a Proxmox template. Rest
 
 > Core removes WinSxS components and WinRE, and disables the Windows Update and Defender services and policies; the removal is irreversible. A Core image cannot be serviced after the build. Licensing and activation remain the operator's responsibility.
 
+## Release with Task
+
+`Taskfile.yaml` runs the whole procedure in this document from the development machine. Install [Task](https://taskfile.dev), `uv` and `shellcheck`, copy `.env.example` to `.env.local` and set `NODE`. The build VM 9200 needs the .NET 8 SDK and the Windows media extracted in `C:\work\iso`; `rclone` must be configured on the node.
+
+1. `task release:build VERSION=v4` runs the tests, builds the ISO, copies it to the node and boots source VM 9210 into Windows Setup.
+2. In the Proxmox console, accept the license and choose Custom install on the 20 GB disk. The VM installs, seals itself and powers off.
+3. `task release:finish VERSION=v4 PREVIOUS=v3` inspects and backs up the VM, compresses the archive, restores it to test VM 9211, runs the acceptance checks and publishes. It asks before publishing and keeps the current template as `...-v3.vma.zst`.
+4. `task clean VERSION=v4` deletes both VMs and the temporary archives after publishing. Evidence stays in `/root/tiny10-release/v4`.
+
+Each step is also a task of its own; run `task` to list them. If a step fails, fix the cause and continue with the individual tasks. Use other VMIDs with `SOURCE_VMID=` and `ACCEPT_VMID=`.
+
 ## Current release (v3)
 
 The other measurements in this document come from the v1 ISO. v3 is a full rebuild with the [leftover cleanup](windows10-notes.md#leftover-cleanup), installed, sealed, backed up and restored with the same scripts.
@@ -17,7 +28,9 @@ The other measurements in this document come from the v1 ISO. v3 is a full rebui
 | Artefact | Size | SHA-256 |
 | --- | --- | --- |
 | `tiny10-core-proxmox-win10-v3.iso` | 3,024,857,088 bytes | `AE941F24076A410A58E36E859A92EE7011F198BF881ABEADA89953CACE651AEE` |
-| `vzdump-qemu-9212-2026_12_30-20_19_58.vma.zst` | 3,016,001,742 bytes | `555df82eba6787bc6c1d90776435de72a426b41abff4166aaf1ae86489baf61e` |
+| `vzdump-qemu-windows-10-tiny.vma.zst` | 2,229,040,485 bytes | `a4aa97f07d4f611f2e7f636063247c11217905043d9749bba21cbaf83b5cb529` |
+
+The published archive is the backup recompressed with `zstd --ultra -22`: 26% smaller than the original 3,016,001,742-byte backup, with identical content after decompression. `qmrestore` needs no extra option.
 
 | Check on the restored v3 VM | Result |
 | --- | --- |

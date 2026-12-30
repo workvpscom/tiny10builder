@@ -79,7 +79,7 @@ public sealed class TurboTests(ITestOutputHelper output)
         Directory.CreateDirectory(directory);
         var file = Path.Combine(directory, new string('b', 110) + ".dll");
         File.WriteAllText(file, "offline payload");
-        var info = new FileInfo(file);
+        var info = new FileInfo(@"\\?\" + file);
         var original = info.GetAccessControl();
         try
         {

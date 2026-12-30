@@ -1,3 +1,5 @@
+.env.local
+.codegraph/
 .superpowers/
 .worktrees/
 **/bin/

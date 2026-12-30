@@ -15,6 +15,8 @@ tiny10builder builds a Windows 10 22H2 **Core** installation ISO and a Proxmox `
 
 ## Quick start
 
+With the build VM and a Proxmox node set up, use [Task](https://taskfile.dev): `task release:build VERSION=v4`, finish Windows Setup in the console, then `task release:finish VERSION=v4 PREVIOUS=v3`. See [Release with Task](docs/proxmox-template.md#release-with-task). The manual steps are:
+
 1. Copy [docs/recipe.proxmox-core.json](docs/recipe.proxmox-core.json) to `recipe.json` (Core, `TemplateProfile` `ProxmoxCloudbaseInit`, `ImageIndex` 6 = Windows 10 Pro on the official ISO; the JSON field `SelectedOptions` must equal the Core option set, so do not edit it) and extract the Windows 10 ISO to a folder.
 2. Build the ISO on the Windows host with the CLI below.
 3. Upload the ISO to the node and run `scripts/proxmox/create-source-vm.sh`.
