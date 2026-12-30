@@ -118,7 +118,7 @@ try {
         Remove-Item -LiteralPath (Join-Path $root 'installer-in-progress.json')
     }
     $stage = 'Configure guest policy'
-    & (Join-Path $root 'Configure-GuestPolicy.ps1')
+    & (Join-Path $root 'Configure-GuestPolicy.ps1') -ActivateRdp
     $stage = 'Configure agents'
     Stop-Service cloudbase-init -ErrorAction Stop
     Set-Service cloudbase-init -StartupType Disabled

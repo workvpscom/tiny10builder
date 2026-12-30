@@ -4,10 +4,17 @@ param([switch]$VerifyOnly, [switch]$ActivateRdp)
 $ErrorActionPreference = 'Stop'
 $terminal = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
 $rdp = Join-Path $terminal 'WinStations\RDP-Tcp'
+$rdpPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
 $ruleName = 'Tiny11TemplateRdp'
+if (-not $VerifyOnly) {
+    & net.exe accounts /lockoutthreshold:0 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot turn off account lockout' }
+}
 if (-not $VerifyOnly -and $ActivateRdp) {
     Set-ItemProperty $terminal -Name fDenyTSConnections -Value 0
     Set-ItemProperty $rdp -Name UserAuthentication -Value 1
+    if (-not (Test-Path $rdpPolicy)) { New-Item $rdpPolicy -Force | Out-Null }
+    Set-ItemProperty $rdpPolicy -Name fDenyTSConnections -Value 0 -Type DWord
     # Allow all approved remote sources without disabling the firewall or embedding lab addresses.
     Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True
     $existing = Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
@@ -27,6 +34,7 @@ if (-not $VerifyOnly) {
 }
 if ($ActivateRdp) {
 if ((Get-ItemProperty $terminal).fDenyTSConnections -ne 0 -or
+    (Get-ItemProperty $rdpPolicy).fDenyTSConnections -ne 0 -or
     (Get-ItemProperty $rdp).UserAuthentication -ne 1) { throw 'RDP authentication policy mismatch' }
 if (@(Get-NetFirewallProfile | Where-Object { -not $_.Enabled }).Count -gt 0) { throw 'Windows Firewall must remain enabled' }
 $rule = Get-NetFirewallRule -Name $ruleName

@@ -263,12 +263,29 @@ class PluginTests(unittest.TestCase):
         self.assertTrue(self.store.data['access_ready'])
         self.assertEqual(self.backend.calls, [])
 
-    # A missing password must not enable RDP.
-    def test_missing_password_does_not_activate_access(self):
+    # RDP is always allowed, with or without a supplied password.
+    def test_missing_password_still_activates_access(self):
         self.metadata.password = None
-        self.backend.activate_access = lambda: self.fail('Access activated without password')
+        self.backend.activate_access = lambda: None
         self.execute()
-        self.assertNotIn('access_ready', self.store.data)
+        self.assertTrue(self.store.data['access_ready'])
+
+    # A user who turned RDP off gets it back on the next run.
+    def test_access_is_enforced_on_every_run(self):
+        calls = []
+        self.backend.activate_access = lambda: calls.append(True)
+        self.execute()
+        self.execute()
+        self.assertEqual(len(calls), 2)
+
+    def test_failed_access_clears_an_earlier_ready_state(self):
+        self.backend.activate_access = lambda: None
+        self.execute()
+        def fail():
+            raise RuntimeError('access failed')
+        self.backend.activate_access = fail
+        self.execute()
+        self.assertFalse(self.store.data['access_ready'])
 
     # Successful lifecycles must not accumulate permanent reboot budgets.
     def test_five_hostname_A_B_A_cycles(self):

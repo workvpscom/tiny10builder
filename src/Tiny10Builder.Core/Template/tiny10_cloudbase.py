@@ -478,12 +478,12 @@ class ProxmoxReconcilePlugin(base.BasePlugin):
                 store.save(state)
         state['groups'] = {'password': 'Provided' if password else 'NotProvided',
                            'network': 'Static' if network is not None else 'InboxDhcpUnverified'}
-        if (password and state['applied'].get('password') == desired.get('password') and
-                'password' not in state['attempts'] and not state.get('access_ready') and hasattr(backend, 'activate_access')):
+        if hasattr(backend, 'activate_access'):
             try:
                 backend.activate_access()
                 state['access_ready'] = True
             except Exception:
+                state['access_ready'] = False
                 state['error'] = 'AccessPolicyFailed'
         state['result'] = 'PendingOrFailed' if state['attempts'] or state.get('error') else 'Applied'
         store.save(state)

@@ -70,6 +70,8 @@ AppliedState=Get-Content 'C:\ProgramData\Tiny11Template\day2-state\state.json' -
 ScsiObservation=Get-Content 'C:\ProgramData\Tiny11Template\scsi-boot-driver-observation.json' -Raw | ConvertFrom-Json
 Services=Get-CimInstance Win32_Service | Where-Object { $_.Name -match 'qemu|cloudbase|TermService' } | Select-Object Name,State,StartMode,PathName
 RDPPolicy=Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' | Select-Object fDenyTSConnections
+RDPForcedByPolicy=(Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -ErrorAction SilentlyContinue).fDenyTSConnections -eq 0
+LockoutThreshold=([ADSI]"WinNT://$env:COMPUTERNAME").MaxBadPasswordsAllowed.Value
 RDPListener=Get-NetTCPConnection -LocalPort 3389 -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,State
 RDPFirewall=Get-NetFirewallRule -Name 'RemoteDesktop*' | Select-Object Name,@{n='Enabled';e={[string]$_.Enabled}},Direction,Action
 RDPCertificateBinding=$rdp | Select-Object SSLCertificateSHA1Hash,SecurityLayer,UserAuthenticationRequired

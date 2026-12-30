@@ -53,4 +53,6 @@ Host tool facts (Task 3c): on the Windows 10 build host the DISM banner reads `V
 - Core also removes the Store, App Installer, Camera, Quick Assist, Hello Face, Fax and Scan, PowerShell 2.0 and the Internet Printing Client; disables the Xbox, `DiagTrack`, `MapsBroker`, `lfsvc`, `WerSvc` and `SysMain` services; and removes telemetry, maps, Family Safety and Xbox scheduled tasks.
 - Photos, media codecs, Calculator, Snip & Sketch, `WSearch`, `Spooler`, `VSS`, `W32Time` and OpenSSH Client are kept.
 - The Core option set grew from 30 to 43 options. Recipes and interrupted jobs created with the old set must be recreated from `recipe.proxmox-core.json`.
+- Remote Desktop is always allowed: it is activated during preparation, forced by the `fDenyTSConnections=0` policy, and re-applied by the Cloudbase plugin on every boot, with or without a cloud-init password. NLA stays required.
+- Account lockout is turned off (`net accounts /lockoutthreshold:0`), so password guessing over RDP is not throttled. Use a strong password and restrict TCP 3389 upstream.
 - The sizes, hashes and acceptance results in `proxmox-template.md` were measured on the v1 ISO, before this change.

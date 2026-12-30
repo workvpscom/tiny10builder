@@ -15,6 +15,7 @@ public sealed class TemplateGuestPolicyBehaviorTests
     [InlineData("bad-firewall", 1)]
     [InlineData("bad-rule", 1)]
     [InlineData("bad-service", 1)]
+    [InlineData("lockout-fail", 1)]
     public async Task Policy_behavior_respects_activation_and_verification(string mode, int expected)
     {
         var root = Path.Combine(Path.GetTempPath(), "tiny11-policy-" + Guid.NewGuid().ToString("N"));
@@ -28,7 +29,11 @@ public sealed class TemplateGuestPolicyBehaviorTests
                 Import-Module Microsoft.PowerShell.Management,Microsoft.PowerShell.Utility
                 function Record($x){Add-Content (Microsoft.PowerShell.Management\Join-Path $Root 'events') $x}
                 function Join-Path {param($Path,$ChildPath);if($Path -like 'HKLM:*'){return ($Path+'\'+$ChildPath)};Microsoft.PowerShell.Management\Join-Path $Path $ChildPath}
-                function Set-ItemProperty {Record 'rdp-registry'}
+                function Set-ItemProperty {param($Path);Record 'rdp-registry';if($Path -like '*Policies*'){Record 'rdp-policy'}}
+                function Test-Path {$false}
+                function New-Item {Record 'policy-key'}
+                function Enable-NetFirewallRule {process{Record 'enable-builtin-rule'}}
+                function net.exe {Record ('net '+($args -join ' '));$global:LASTEXITCODE=$(if($Mode -eq 'lockout-fail'){1}else{0})}
                 function Set-NetFirewallProfile {Record 'firewall-enable'}
                 function Get-NetFirewallProfile {[pscustomobject]@{Enabled=($Mode -ne 'bad-firewall')}}
                 function Get-ItemProperty {param($Path)
@@ -59,8 +64,12 @@ public sealed class TemplateGuestPolicyBehaviorTests
                 Assert.DoesNotContain("rdp-registry", events);
                 Assert.DoesNotContain("create-rule", events);
                 Assert.Contains("start-W32Time", events);
+                Assert.Contains("net accounts /lockoutthreshold:0", events);
             }
-            else if (mode == "activate") Assert.Contains("create-rule", events);
+            else if (mode == "activate")
+                foreach (var expectedEvent in new[] { "create-rule", "enable-builtin-rule", "rdp-policy", "net accounts /lockoutthreshold:0" })
+                    Assert.Contains(expectedEvent, events);
+            else if (mode == "lockout-fail") Assert.DoesNotContain("start-W32Time", events);
             else Assert.Empty(events);
         }
         finally { Directory.Delete(root, true); }
