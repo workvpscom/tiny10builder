@@ -54,8 +54,8 @@ public sealed class TemplateCloneTests
                     $wrapper=Join-Path $env:ProgramFiles 'Cloudbase Solutions\Cloudbase-Init\bin\OpenStackService.exe'
                     [pscustomobject]@{StartName='LocalSystem';PathName=('"'+$wrapper+'" cloudbase-init command')}
                 }
-                function Stop-Service { Record 'stop' }
-                function Set-Service { param($Name,$StartupType);Record $StartupType }
+                function Stop-Service { param($Name);Record ('stop '+$Name) }
+                function Set-Service { param($Name,$StartupType);Record ($Name+' '+$StartupType) }
                 function Start-Process {
                     throw 'Clone initializer must not execute a second provisioning owner'
                 }
@@ -87,10 +87,12 @@ public sealed class TemplateCloneTests
             var events = await File.ReadAllLinesAsync(Path.Combine(sandbox, "events.txt"));
             string[] expected = mode switch
             {
-                "success" or "ack-timeout" => ["stop", "Disabled", "Automatic", "start", "ack-timeout=60", "dispose"],
-                "start-fail" => ["stop", "Disabled", "Automatic", "start", "dispose"],
-                _ => ["stop", "Disabled"]
+                "success" or "ack-timeout" => ["cloudbase-init Automatic", "start", "ack-timeout=60", "dispose"],
+                "start-fail" => ["cloudbase-init Automatic", "start", "dispose"],
+                _ => []
             };
+            // Sysprep generalize sets SysMain back to automatic start, so every clone disables it again.
+            expected = ["SysMain Disabled", "stop SysMain", "stop cloudbase-init", "cloudbase-init Disabled", .. expected];
             Assert.Equal(expected, events);
             if (mode == "success")
             {

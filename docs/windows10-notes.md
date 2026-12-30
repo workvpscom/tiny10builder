@@ -55,4 +55,6 @@ Host tool facts (Task 3c): on the Windows 10 build host the DISM banner reads `V
 - The Core option set grew from 30 to 43 options. Recipes and interrupted jobs created with the old set must be recreated from `recipe.proxmox-core.json`.
 - Remote Desktop is always allowed: it is activated during preparation, forced by the `fDenyTSConnections=0` policy, and re-applied by the Cloudbase plugin on every boot, with or without a cloud-init password. NLA stays required.
 - Account lockout is turned off (`net accounts /lockoutthreshold:0`), so password guessing over RDP is not throttled. Use a strong password and restrict TCP 3389 upstream.
+- Sysprep generalize (`PfSvSysprepCleanup` in `sysmain.dll`) sets `SysMain` back to automatic start, so `Initialize-Clone.ps1` disables it again on each clone.
+- The acceptance `EdgeProbe` runs as SYSTEM. Edge 159, which Edge updates itself to when the VM is online, exits with code 1002 there and the probe reports `Passed: false`, on the v1 image too. Check Edge in a signed-in Administrator session instead.
 - The sizes, hashes and acceptance results in `proxmox-template.md` were measured on the v1 ISO, before this change.
