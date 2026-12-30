@@ -57,6 +57,7 @@ publish_case() {
   new_case "$1"; stub_rclone
   mkdir "$WORK/dump" "$WORK/remote"
   echo new >"$WORK/new.vma.zst"
+  hash_of "$WORK/new.vma.zst" >"$WORK/accepted.sha256"
   echo old >"$WORK/dump/$NAME.vma.zst"; echo old >"$WORK/remote/$NAME.vma.zst"
 }
 publish() { run bash "$SCRIPTS/publish.sh" "$WORK/new.vma.zst" v3 "$WORK/dump" "$WORK/remote"; }
@@ -69,6 +70,14 @@ for d in dump remote; do
 done
 publish
 assert_rc 0; assert_eq "$(cat "$WORK/remote/$NAME-v3.vma.zst")" old
+
+publish_case publish-refuses-an-archive-without-acceptance
+rm "$WORK/accepted.sha256"; publish
+assert_rc_nonzero; assert_not_logged '^rclone copyto'; assert_eq "$(cat "$WORK/dump/$NAME.vma.zst")" old
+
+publish_case publish-refuses-an-archive-other-than-the-accepted-one
+echo changed >"$WORK/new.vma.zst"; publish
+assert_rc_nonzero; assert_not_logged '^rclone copyto'; assert_eq "$(cat "$WORK/dump/$NAME.vma.zst")" old
 
 publish_case publish-bad-upload-keeps-current
 STUB_BAD_UPLOAD=1; publish
@@ -87,6 +96,7 @@ clean_case() {
   mkdir -p "$WORK/rel/dump" "$WORK/dump"
   echo new >"$WORK/rel/$NAME.vma.zst"; echo raw >"$WORK/rel/dump/a.vma.zst"; echo pw >"$WORK/rel/password"
   echo evidence >"$WORK/rel/acceptance.json"; echo new >"$WORK/dump/$NAME.vma.zst"
+  echo 'vmgenid: gen-1' >>"$STUB_DIR/default.conf"; echo '9210 gen-1' >"$WORK/rel/vms"
 }
 clean() { run bash "$SCRIPTS/clean-release.sh" "$WORK/rel" "$WORK/dump" "$1"; }
 
@@ -100,6 +110,14 @@ clean_case clean-refuses-a-vm-with-another-name
 clean 9210:tiny10-accept
 assert_rc_nonzero; assert_not_logged '^qm destroy'; assert_file "$WORK/rel/$NAME.vma.zst"
 
+clean_case clean-refuses-a-vm-of-another-release
+echo '9210 gen-0' >"$WORK/rel/vms"; clean 9210:tiny10-src
+assert_rc_nonzero; assert_not_logged '^qm destroy'; assert_file "$WORK/rel/$NAME.vma.zst"
+
+clean_case clean-refuses-when-the-release-is-the-only-copy
+run bash "$SCRIPTS/clean-release.sh" "$WORK/rel" "$WORK/rel" 9210:tiny10-src
+assert_rc_nonzero; assert_not_logged '^qm destroy'; assert_file "$WORK/rel/$NAME.vma.zst"
+
 clean_case clean-refuses-an-unpublished-archive
 echo other >"$WORK/dump/$NAME.vma.zst"; clean 9210:tiny10-src
 assert_rc_nonzero; assert_not_logged '^qm destroy'; assert_file "$WORK/rel/$NAME.vma.zst"
@@ -107,5 +125,13 @@ assert_rc_nonzero; assert_not_logged '^qm destroy'; assert_file "$WORK/rel/$NAME
 clean_case clean-refuses-low-vmid
 clean 100:tiny10-src
 assert_rc 2; assert_not_logged '^qm destroy'
+
+new_case archive-path-only-accepts-a-passed-backup
+mkdir -p "$WORK/backup-1"; echo /x/a.vma.zst >"$WORK/backup-1/archive.path"
+run bash "$SCRIPTS/archive-path.sh" "$WORK"
+assert_rc_nonzero
+echo BACKUP_PASS >"$WORK/backup-1/result.txt"
+run bash "$SCRIPTS/archive-path.sh" "$WORK"
+assert_rc 0; assert_eq "$OUT" /x/a.vma.zst
 
 summary test_release

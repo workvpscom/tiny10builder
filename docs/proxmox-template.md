@@ -19,7 +19,7 @@ The delivered archive is an **ordinary VM backup**, not a Proxmox template. Rest
 3. `task release:finish VERSION=v4 PREVIOUS=v3` inspects and backs up the VM, compresses the archive, restores it to test VM 9211, runs the acceptance checks and publishes. It asks before publishing and keeps the current template as `...-v3.vma.zst`.
 4. `task clean VERSION=v4` deletes both VMs and the temporary archives after publishing. Evidence stays in `/root/tiny10-release/v4`.
 
-Each step is also a task of its own; run `task` to list them. If a step fails, fix the cause and continue with the individual tasks. Use other VMIDs with `SOURCE_VMID=` and `ACCEPT_VMID=`.
+Each step is also a task of its own; run `task` to list them. If a step fails, fix the cause and continue with the individual tasks. Before repeating `vm:seal`, move `offline-evidence`, `backup-*` and `dump` out of `/root/tiny10-release/v4`; before repeating `vm:accept`, delete VM 9211. Publishing requires a passed `vm:accept` of the same archive. Use other VMIDs with `SOURCE_VMID=` and `ACCEPT_VMID=`.
 
 ## Current release (v3)
 

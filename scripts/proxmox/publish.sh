@@ -3,7 +3,7 @@
 # Publish an archive as vzdump-qemu-windows-10-tiny.vma.zst in the node dump directory and on an rclone remote.
 # The archive published before is kept as vzdump-qemu-windows-10-tiny-<previous>.vma.zst and is never overwritten.
 # Usage: publish.sh <archive> <previous-version> <dumpdir> <remote-dir>
-# Safe to run again after an interruption.
+# Requires accepted.sha256 from accept.sh next to the archive. Safe to run again after an interruption.
 set -Eeuo pipefail
 umask 077
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -40,6 +40,8 @@ plan() {
 }
 
 NEW=$(sha256sum "$ARCHIVE" | cut -d' ' -f1)
+ACCEPTED=$(dirname "$ARCHIVE")/accepted.sha256
+[ -f "$ACCEPTED" ] && [ "$(cat "$ACCEPTED")" = "$NEW" ] || die "$ARCHIVE has not passed acceptance"
 CUR=$(remote_hash "$CURRENT"); OLD=$(remote_hash "$ROLLBACK")
 REMOTE_PLAN=$(plan "$REMOTE" "$CUR" "$OLD")
 CUR=$(local_hash "$CURRENT"); OLD=$(local_hash "$ROLLBACK")

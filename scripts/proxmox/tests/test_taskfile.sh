@@ -28,4 +28,11 @@ assert_rc 0; assert_out "clean-release.sh $R /var/lib/vz/dump 9210:tiny10-src 92
 new_case taskfile-version-is-required
 for t in build vm:create vm:seal dump:compress vm:accept clean; do dry "$t"; assert_rc_nonzero; done
 
+new_case taskfile-rejects-unsafe-versions
+for v in '' '../x' 'v4; echo PWNED' 'v4 x'; do
+  for t in release:build build vm:create vm:seal dump:compress vm:accept clean; do dry "$t" VERSION="$v"; assert_rc_nonzero; done
+  dry dump:publish VERSION=v9 PREVIOUS="$v"; assert_rc_nonzero
+  dry release:finish VERSION="$v" PREVIOUS=v3; assert_rc_nonzero
+done
+
 summary test_taskfile

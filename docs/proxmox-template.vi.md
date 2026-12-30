@@ -19,7 +19,7 @@ Archive giao ra là một **bản backup VM thông thường**, không phải Pr
 3. `task release:finish VERSION=v4 PREVIOUS=v3` kiểm tra và backup VM, nén archive, restore ra VM thử 9211, chạy nghiệm thu rồi phát hành. Lệnh hỏi lại trước khi phát hành và giữ template hiện tại dưới tên `...-v3.vma.zst`.
 4. `task clean VERSION=v4` xoá hai VM và archive tạm sau khi phát hành. Bằng chứng được giữ trong `/root/tiny10-release/v4`.
 
-Mỗi bước cũng là một task riêng; chạy `task` để xem danh sách. Nếu một bước lỗi, xử lý nguyên nhân rồi chạy tiếp bằng các task riêng. Đổi VMID bằng `SOURCE_VMID=` và `ACCEPT_VMID=`.
+Mỗi bước cũng là một task riêng; chạy `task` để xem danh sách. Nếu một bước lỗi, xử lý nguyên nhân rồi chạy tiếp bằng các task riêng. Trước khi chạy lại `vm:seal`, chuyển `offline-evidence`, `backup-*` và `dump` ra khỏi `/root/tiny10-release/v4`; trước khi chạy lại `vm:accept`, xoá VM 9211. Chỉ phát hành được khi `vm:accept` đã đạt với đúng archive đó. Đổi VMID bằng `SOURCE_VMID=` và `ACCEPT_VMID=`.
 
 ## Bản phát hành hiện tại (v3)
 

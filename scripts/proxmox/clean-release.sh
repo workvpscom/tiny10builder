@@ -2,7 +2,8 @@
 # shellcheck source-path=SCRIPTDIR
 # Delete the test VMs, archives and password of a published release; logs and evidence are kept.
 # Usage: clean-release.sh <release-dir> <dumpdir> <vmid>:<name>...
-# Refuses unless <dumpdir> holds the same archive, and never touches a VM whose name differs.
+# Refuses unless <dumpdir> holds the same archive, and never touches a VM that seal.sh or accept.sh
+# did not record for this release.
 set -Eeuo pipefail
 umask 077
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -19,9 +20,12 @@ for vm in "$@"; do
   if vm_exists "${vm%%:*}"; then
     config=$(qm config "${vm%%:*}")
     grep -qxF "name: ${vm#*:}" <<<"$config" || die "VM ${vm%%:*} is not named '${vm#*:}'"
+    generation=$(vm_generation "${vm%%:*}")
+    grep -qxF "${vm%%:*} $generation" "$RELEASE/vms" || die "VM ${vm%%:*} does not belong to this release"
   fi
 done
 [ -f "$RELEASE/$ARCHIVE" ] || die "$RELEASE/$ARCHIVE not found; nothing to clean"
+[ ! "$RELEASE/$ARCHIVE" -ef "$DUMPDIR/$ARCHIVE" ] || die "$DUMPDIR is the release directory itself"
 cmp "$RELEASE/$ARCHIVE" "$DUMPDIR/$ARCHIVE" || die "this release is not the published one; nothing was deleted"
 
 for vm in "$@"; do

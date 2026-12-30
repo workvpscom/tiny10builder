@@ -17,6 +17,7 @@ for _ in $(seq 1 240); do
   sleep 15
 done
 require_stopped "$1"
+record_vm "$1" "$2"
 bash "$HERE/offline-inspect.sh" "$1" "$2/offline-evidence"
 bash "$HERE/backup.sh" "$1" "$2"
 cat "$2"/backup-*/result.txt
