@@ -4,7 +4,7 @@ tiny10builder builds a Windows 10 22H2 **Core** installation ISO and a Proxmox `
 
 ## Outputs
 
-- A Core ISO (`tiny10-core-proxmox-win10-v1.iso` in the measured run).
+- A Core ISO (`tiny10-core-proxmox-win10-v3.iso` in the current release).
 - A Proxmox `vzdump` archive (`.vma.zst`) of the sealed source VM. It is an ordinary VM backup, not a Proxmox template.
 
 ## Requirements

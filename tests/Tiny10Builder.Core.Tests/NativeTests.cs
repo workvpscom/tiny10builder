@@ -61,6 +61,76 @@ public sealed class NativeTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Fact]
+    public void Leftover_cleanup_disables_services_and_removes_tasks_and_the_OneDrive_autorun()
+    {
+        const string cache = @"Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache";
+        const string removedTask = @"Microsoft\Windows\Autochk\Proxy";
+        const string keptTask = @"Microsoft\Windows\Defrag\ScheduledDefrag";
+        const string removedId = "{11111111-1111-1111-1111-111111111111}";
+        const string keptId = "{22222222-2222-2222-2222-222222222222}";
+        const string run = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        using var fixture = new BuildFixture();
+        var mount = CreateOwnedMount(fixture.Root);
+        var systemFile = Path.Combine(mount, @"Windows\System32\config\SYSTEM");
+        var softwareFile = Path.Combine(mount, @"Windows\System32\config\SOFTWARE");
+        var userFile = Path.Combine(mount, @"Users\Default\NTUSER.DAT");
+        foreach (var file in new[] { systemFile, softwareFile, userFile })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            if (File.Exists(file)) File.Delete(file);
+        }
+        SaveFixtureHive(systemFile, root =>
+        {
+            foreach (var service in new[] { "DiagTrack", "VSS" })
+                using (var key = root.CreateSubKey(@"ControlSet001\Services\" + service)) key.SetValue("Start", 2);
+        });
+        SaveFixtureHive(softwareFile, root =>
+        {
+            foreach (var (task, id) in new[] { (removedTask, removedId), (keptTask, keptId) })
+            {
+                using (var tree = root.CreateSubKey($@"{cache}\Tree\{task}")) tree.SetValue("Id", id);
+                root.CreateSubKey($@"{cache}\Tasks\{id}").Dispose();
+                root.CreateSubKey($@"{cache}\Plain\{id}").Dispose();
+            }
+        });
+        SaveFixtureHive(userFile, root =>
+        {
+            using var key = root.CreateSubKey(run);
+            key.SetValue("OneDriveSetup", "OneDriveSetup.exe /thfirstsetup");
+            key.SetValue("Other", "keep.exe");
+        });
+        var tasks = Path.Combine(mount, @"Windows\System32\Tasks");
+        foreach (var task in new[] { removedTask, keptTask })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(tasks, task))!);
+            File.WriteAllText(Path.Combine(tasks, task), "<Task/>");
+        }
+
+        new OfflineRegistry().Apply(mount, new BuildRecipe
+        { SelectedOptions = ["background-services", "scheduled-tasks", "onedrive-files"] }, output.WriteLine);
+
+        using (var hive = OfflineRegistry.Load(systemFile, false))
+        {
+            using var disabled = hive.Root.OpenSubKey(@"ControlSet001\Services\DiagTrack");
+            using var kept = hive.Root.OpenSubKey(@"ControlSet001\Services\VSS");
+            Assert.Equal(4, disabled!.GetValue("Start"));
+            Assert.Equal(2, kept!.GetValue("Start"));
+        }
+        using (var hive = OfflineRegistry.Load(softwareFile, false))
+        {
+            foreach (var path in new[] { $@"Tree\{removedTask}", $@"Tasks\{removedId}", $@"Plain\{removedId}" })
+                Assert.Null(hive.Root.OpenSubKey($@"{cache}\{path}"));
+            foreach (var path in new[] { $@"Tree\{keptTask}", $@"Tasks\{keptId}", $@"Plain\{keptId}" })
+                using (var key = hive.Root.OpenSubKey($@"{cache}\{path}")) Assert.NotNull(key);
+        }
+        using (var hive = OfflineRegistry.Load(userFile, false))
+        using (var key = hive.Root.OpenSubKey(run))
+            Assert.Equal(["Other"], key!.GetValueNames());
+        Assert.False(File.Exists(Path.Combine(tasks, removedTask)));
+        Assert.True(File.Exists(Path.Combine(tasks, keptTask)));
+    }
+
+    [Fact]
     public void Original_payload_removals_touch_only_the_owned_offline_mount()
     {
         using var fixture = new BuildFixture();
@@ -521,8 +591,8 @@ public sealed class NativeTests(Xunit.Abstractions.ITestOutputHelper output)
                 SelectedOptions = CleanupCatalog.ForMode(BuildMode.Tiny11Core), PreferLocalAccount = true
             }, output.WriteLine);
             using var software = OfflineRegistry.Load(Path.Combine(mount, @"Windows\System32\config\SOFTWARE"), writable: false);
-            using var widgets = software.Root.OpenSubKey(@"Policies\Microsoft\Dsh");
-            Assert.Equal(0, widgets!.GetValue("AllowNewsAndInterests"));
+            using var feeds = software.Root.OpenSubKey(@"Policies\Microsoft\Windows\Windows Feeds");
+            Assert.Equal(0, feeds!.GetValue("EnableFeeds"));
         }
         finally
         {
@@ -547,7 +617,7 @@ public sealed class NativeTests(Xunit.Abstractions.ITestOutputHelper output)
         return mount;
     }
 
-    private static void SaveFixtureHive(string file)
+    private static void SaveFixtureHive(string file, Action<RegistryKey>? populate = null)
     {
         var name = @"Software\Tiny10BuilderTests_" + Guid.NewGuid().ToString("N");
         try
@@ -556,6 +626,7 @@ public sealed class NativeTests(Xunit.Abstractions.ITestOutputHelper output)
             using (var select = root.CreateSubKey("Select")) select.SetValue("Current", 1);
             foreach (var service in new[] { "wuauserv", "WinDefend" })
                 using (var key = root.CreateSubKey(@"ControlSet001\Services\" + service)) key.SetValue("Start", 2);
+            populate?.Invoke(root);
             using var privileges = new ImageOperations.PrivilegeScope("SeBackupPrivilege");
             var code = RegSaveKeyEx(root.Handle, file, IntPtr.Zero, 2);
             if (code != 0) throw new Win32Exception(code);

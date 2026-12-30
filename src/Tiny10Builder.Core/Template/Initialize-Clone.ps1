@@ -12,6 +12,9 @@ try {
         if (-not $candidate.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase) -or
             (Get-FileHash -LiteralPath $candidate).Hash -ne $file.Sha256) { throw 'Clone payload integrity failed' }
     }
+    $stage = 'Disable SysMain'
+    Set-Service SysMain -StartupType Disabled
+    Stop-Service SysMain -ErrorAction Stop
     $stage = 'Verify clone service'
     $conf = Join-Path $env:ProgramFiles 'Cloudbase Solutions\Cloudbase-Init\conf'
     foreach ($name in @('cloudbase-init.conf', 'cloudbase-init-unattend.conf')) {

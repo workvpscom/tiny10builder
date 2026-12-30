@@ -23,15 +23,14 @@ public sealed class CleanupCatalogTests
     }
 
     [Fact]
-    public void Core_keeps_the_required_ids_and_leaves_paint_camera_and_calculator_alone()
+    public void Core_keeps_the_required_ids_and_leaves_photos_calculator_and_codecs_alone()
     {
         var core = CleanupCatalog.ForMode(BuildMode.Tiny11Core);
         foreach (var id in new[] { "language-extras", "onedrive-files", "reserved-storage", "device-encryption" })
             Assert.Contains(id, core);
         var removedApps = CleanupCatalog.Options.Where(o => core.Contains(o.Id) && o.Kind == OptionKind.App)
             .SelectMany(o => o.Targets).ToArray();
-        foreach (var kept in new[] { "Microsoft.MSPaint", "Microsoft.WindowsCamera", "Microsoft.WindowsCalculator", "Microsoft.Windows.Photos",
-                     "Microsoft.ScreenSketch", "Microsoft.WindowsStore", "Microsoft.StorePurchaseApp", "Microsoft.DesktopAppInstaller" })
+        foreach (var kept in new[] { "Microsoft.WindowsCalculator", "Microsoft.Windows.Photos", "Microsoft.ScreenSketch" })
             Assert.DoesNotContain(kept, removedApps);
         Assert.DoesNotContain(removedApps, t => t.StartsWith("Microsoft.VCLibs", StringComparison.Ordinal) ||
             t.EndsWith("Extension", StringComparison.Ordinal) || t.StartsWith("Microsoft.WebMedia", StringComparison.Ordinal));
@@ -46,8 +45,87 @@ public sealed class CleanupCatalogTests
                      "Microsoft.XboxApp", "Microsoft.YourPhone", "Microsoft.ZuneMusic", "Microsoft.MicrosoftSolitaireCollection",
                      "Microsoft.MicrosoftStickyNotes", "Microsoft.People", "Microsoft.WindowsMaps", "Microsoft.BingWeather",
                      "Microsoft.MicrosoftOfficeHub", "Microsoft.Office.OneNote", "Microsoft.GetHelp", "Microsoft.WindowsFeedbackHub",
-                     "Microsoft.Wallet", "Microsoft.WindowsAlarms", "Microsoft.WindowsSoundRecorder", "microsoft.windowscommunicationsapps" })
+                     "Microsoft.Wallet", "Microsoft.WindowsAlarms", "Microsoft.WindowsSoundRecorder", "microsoft.windowscommunicationsapps",
+                     "Microsoft.MSPaint", "Microsoft.WindowsCamera", "Microsoft.WindowsStore", "Microsoft.StorePurchaseApp",
+                     "Microsoft.DesktopAppInstaller" })
             Assert.Contains(app, removed, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string[] CoreTargets(OptionKind kind)
+    {
+        var core = CleanupCatalog.ForMode(BuildMode.Tiny11Core);
+        return CleanupCatalog.Options.Where(o => core.Contains(o.Id) && o.Kind == kind).SelectMany(o => o.Targets).ToArray();
+    }
+
+    [Fact]
+    public void Core_removes_unused_capabilities_and_features_but_keeps_classic_tools()
+    {
+        var capabilities = CoreTargets(OptionKind.Capability);
+        foreach (var target in new[] { "App.Support.QuickAssist", "Hello.Face", "Print.Fax.Scan" }) Assert.Contains(target, capabilities);
+        foreach (var kept in new[] { "Microsoft.Windows.MSPaint", "Microsoft.Windows.Notepad", "OpenSSH.Client", "Language.Basic" })
+            Assert.DoesNotContain(kept, capabilities);
+        var features = CoreTargets(OptionKind.Feature);
+        foreach (var target in new[] { "MicrosoftWindowsPowerShellV2", "MicrosoftWindowsPowerShellV2Root", "Printing-Foundation-InternetPrinting-Client" })
+            Assert.Contains(target, features);
+        Assert.True(Array.IndexOf(features, "MicrosoftWindowsPowerShellV2") < Array.IndexOf(features, "MicrosoftWindowsPowerShellV2Root"));
+        Assert.DoesNotContain("Printing-PrintToPDFServices-Features", features);
+    }
+
+    [Fact]
+    public void Core_disables_unused_services_but_keeps_backup_time_search_printing_and_remote_desktop()
+    {
+        var services = CoreTargets(OptionKind.Service);
+        foreach (var target in new[] { "XblAuthManager", "XblGameSave", "XboxGipSvc", "XboxNetApiSvc", "BcastDVRUserService",
+                     "MapsBroker", "lfsvc", "WerSvc", "DiagTrack", "SysMain" })
+            Assert.Contains(target, services);
+        foreach (var kept in new[] { "VSS", "W32Time", "WSearch", "Spooler", "TermService" }) Assert.DoesNotContain(kept, services);
+    }
+
+    [Fact]
+    public void Core_removes_telemetry_maps_family_and_xbox_scheduled_tasks_by_relative_path()
+    {
+        var tasks = CoreTargets(OptionKind.ScheduledTask);
+        foreach (var target in new[]
+                 {
+                     @"Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
+                     @"Microsoft\Windows\Customer Experience Improvement Program\Consolidator",
+                     @"Microsoft\Windows\Maps\MapsUpdateTask", @"Microsoft\Windows\Shell\FamilySafetyMonitor",
+                     @"Microsoft\XblGameSave\XblGameSaveTask"
+                 })
+            Assert.Contains(target, tasks);
+        Assert.All(tasks, task => Assert.False(task.StartsWith('\\') || task.Contains("..")));
+    }
+
+    [Fact]
+    public void Core_declutters_the_taskbar()
+    {
+        Assert.Contains("taskbar", CleanupCatalog.ForMode(BuildMode.Tiny11Core));
+        var values = PolicyCatalog.ForOption("taskbar").ToDictionary(v => v.Name, v => v.Value);
+        Assert.Equal(1, values["HideSCAMeetNow"]);
+        Assert.Equal(1, values["HidePeopleBar"]);
+        Assert.Equal(0, values["ShowCortanaButton"]);
+        Assert.Equal(0, values["ShowTaskViewButton"]);
+        Assert.Equal(1, values["SearchboxTaskbarMode"]);
+    }
+
+    [Fact]
+    public void Options_that_assume_Core_are_not_part_of_the_regular_build()
+    {
+        var regular = CleanupCatalog.ForMode(BuildMode.Tiny11);
+        foreach (var id in new[] { "store", "security-ui", "xbox-services", "background-services", "scheduled-tasks",
+                     "hello-face", "fax-scan", "powershell2", "internet-printing" })
+        {
+            Assert.Contains(id, CleanupCatalog.ForMode(BuildMode.Tiny11Core));
+            Assert.DoesNotContain(id, regular);
+        }
+    }
+
+    [Fact]
+    public void Removing_the_OneDrive_installer_also_removes_its_default_profile_autorun()
+    {
+        Assert.Equal(new PolicyValueRemoval(PolicyHive.DefaultUser, @"Software\Microsoft\Windows\CurrentVersion\Run", "OneDriveSetup"),
+            Assert.Single(PolicyCatalog.RemovalsForOption("onedrive-files")));
+        Assert.Empty(PolicyCatalog.RemovalsForOption("widgets"));
     }
 
     [Fact]
@@ -85,7 +163,8 @@ public sealed class CleanupCatalogTests
         Assert.DoesNotContain(all, v => v.Key.Contains("LabConfig") || v.Key.Contains("MoSetup") ||
             v.Key.Contains("UnsupportedHardwareNotificationCache") || v.Name.StartsWith("Bypass", StringComparison.Ordinal));
         Assert.DoesNotContain(all, v => v.Name is "TaskbarMn" or "ShowCopilotButton" || v.Key.Contains("WindowsCopilot") ||
-            v.Key.Contains("WindowsAI") || v.Key.Contains("Windows Chat"));
+            v.Key.Contains("WindowsAI") || v.Key.Contains("Windows Chat") ||
+            v.Key.EndsWith(@"\Dsh", StringComparison.Ordinal));
         Assert.Empty(PolicyCatalog.ForOption("hardware-bypass"));
     }
 

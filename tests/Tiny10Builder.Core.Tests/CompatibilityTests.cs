@@ -284,12 +284,10 @@ public sealed class CompatibilityTests
     }
 
     [Fact]
-    public void Widgets_use_the_supported_policy_without_the_protected_taskbar_preference()
+    public void News_and_Interests_uses_the_Windows_10_feeds_policy_and_not_the_Windows_11_widgets_policy()
     {
-        var values = PolicyCatalog.ForOption("widgets");
-        Assert.Contains(values, value => value.Hive == PolicyHive.Software && value.Key == @"Policies\Microsoft\Dsh" &&
-            value.Name == "AllowNewsAndInterests" && Equals(value.Value, 0));
-        Assert.DoesNotContain(values, value => value.Name == "TaskbarDa");
+        var value = Assert.Single(PolicyCatalog.ForOption("widgets"));
+        Assert.Equal(new PolicyValue(PolicyHive.Software, @"Policies\Microsoft\Windows\Windows Feeds", "EnableFeeds", 0), value);
     }
 
     [Theory]

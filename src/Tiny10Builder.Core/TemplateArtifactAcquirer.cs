@@ -17,7 +17,10 @@ public sealed class TemplateArtifactAcquirer(HttpClient client, TimeSpan? downlo
     public const string QgaSha256 = "19DCF8ABC30F70C2EB6E87282601FD0476E4E0B19936F63D9C80BE30DB0796ED";
     /// <summary>Creates a caller-owned client; redirects are validated by the acquirer, not followed automatically.</summary>
     public static HttpClient CreateClient() => new(new HttpClientHandler { AllowAutoRedirect = false })
-    { Timeout = TimeSpan.FromMinutes(10) };
+    {
+        Timeout = TimeSpan.FromMinutes(10),
+        DefaultRequestHeaders = { UserAgent = { new System.Net.Http.Headers.ProductInfoHeaderValue("tiny10builder", "1.0") } }
+    };
 
     /// <summary>Returns hash-verified cache paths under the workspace; failed downloads leave no partial installer.</summary>
     /// <remarks>The supplied client must disable automatic redirects to preserve the approved-host policy.</remarks>

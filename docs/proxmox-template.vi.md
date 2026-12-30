@@ -10,6 +10,28 @@ Archive giao ra là một **bản backup VM thông thường**, không phải Pr
 
 > Core gỡ các thành phần WinSxS và WinRE, đồng thời vô hiệu hoá service và policy của Windows Update và Defender; việc gỡ này không đảo ngược được. Image Core không thể servicing sau khi build. Licensing và activation là trách nhiệm của người vận hành.
 
+## Bản phát hành hiện tại (v3)
+
+Các số đo khác trong tài liệu này lấy từ ISO v1. v3 là bản build lại hoàn chỉnh kèm phần [dọn thành phần còn sót](windows10-notes.md#leftover-cleanup), được cài, seal, backup và restore bằng cùng bộ script.
+
+| Artefact | Kích thước | SHA-256 |
+| --- | --- | --- |
+| `tiny10-core-proxmox-win10-v3.iso` | 3,024,857,088 byte | `AE941F24076A410A58E36E859A92EE7011F198BF881ABEADA89953CACE651AEE` |
+| `vzdump-qemu-9212-2026_12_30-20_19_58.vma.zst` | 3,016,001,742 byte | `555df82eba6787bc6c1d90776435de72a426b41abff4166aaf1ae86489baf61e` |
+
+| Kiểm tra trên VM v3 đã restore | Kết quả |
+| --- | --- |
+| Taskbar | Start, icon Search, Edge và File Explorer; không còn News and Interests, Meet Now, Cortana, Task View |
+| `CleanupLeftovers` | Passed: không còn app, service hay scheduled task nào trong danh sách |
+| Khoá tài khoản | threshold `Never`; mật khẩu đúng vẫn được nhận qua RDP sau 12 lần sai |
+| Remote Desktop | tắt service, policy và firewall rule rồi reboot: tất cả tự bật lại, xác thực NLA thành công |
+| Cloudbase-Init | áp dụng hostname và mật khẩu, mạng DHCP |
+| Edge | headless probe Passed |
+
+Chưa lặp lại trên v3: IP tĩnh, thay đổi day-2 và mở rộng đĩa. RDP được kiểm tra bằng `xfreerdp +auth-only`, không phải phiên desktop đầy đủ.
+
+> Khoá tài khoản đã tắt và Remote Desktop luôn bật, nên Windows không hạn chế việc dò mật khẩu. Hãy dùng mật khẩu mạnh và giới hạn TCP 3389 ở tầng ngoài.
+
 ## Build the ISO
 
 Build trên máy Windows 10 có .NET 8 SDK và DISM. Lần chạy đã đo dùng VM Windows 10 Pro 19045 (4 vCPU, 8 GB, DISM 10.0.19041.844, .NET SDK 8.0.400).
@@ -24,7 +46,7 @@ Các trường recipe đã dùng (recipe đầy đủ và hợp lệ có ở [re
 | `Flavor` | `Core` |
 | `Mode` | `Tiny11Core` |
 | `CoreAcknowledged` | `true` |
-| `SelectedOptions` | 30 option của `CleanupCatalog.ForMode(Tiny11Core)`, liệt kê trong file ví dụ |
+| `SelectedOptions` | 43 option của `CleanupCatalog.ForMode(Tiny11Core)`, liệt kê trong file ví dụ |
 | `RemoveRedundantData` | `true` |
 | `TemplateProfile` | `ProxmoxCloudbaseInit` |
 | `Compression` | `Recovery` |

@@ -48,6 +48,17 @@ public sealed class TemplateGuestPolicyTests
     }
 
     [Fact]
+    public void Preparation_activates_remote_desktop_without_waiting_for_a_cloud_init_password() =>
+        Assert.Contains("Configure-GuestPolicy.ps1') -ActivateRdp", TemplateGuestAssets.PrepareScript);
+
+    [Fact]
+    public void Artifact_client_identifies_itself_because_the_agent_host_challenges_anonymous_clients()
+    {
+        using var client = TemplateArtifactAcquirer.CreateClient();
+        Assert.StartsWith("tiny10builder/", client.DefaultRequestHeaders.UserAgent.ToString());
+    }
+
+    [Fact]
     public void Rdp_activation_enables_the_builtin_remote_desktop_rules_and_verifies_them()
     {
         Assert.Contains("Get-NetFirewallRule -Name 'RemoteDesktop-*' | Enable-NetFirewallRule", TemplateGuestAssets.PolicyScript);

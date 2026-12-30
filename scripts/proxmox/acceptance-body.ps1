@@ -35,6 +35,18 @@ function Test-EdgeProbe {
   finally { if($dir){ Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue } }
   $r
 }
+# Lists removed components that are still present. Never throws: a failed query is reported in Error.
+function Get-CleanupLeftovers {
+  $r=[ordered]@{Apps=@();Services=@();Tasks=@();EnableFeeds=$null;Passed=$false}
+  try {
+    $r.EnableFeeds=(Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds' -ErrorAction SilentlyContinue).EnableFeeds
+    $r.Apps=@(Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -match '^Microsoft\.(WindowsStore|StorePurchaseApp|DesktopAppInstaller|MSPaint|WindowsCamera|Xbox.*|BingWeather)$' } | ForEach-Object DisplayName)
+    $r.Services=@(Get-CimInstance Win32_Service | Where-Object { $_.Name -in 'DiagTrack','MapsBroker','lfsvc','WerSvc','SysMain','XblAuthManager','XblGameSave','XboxGipSvc','XboxNetApiSvc' -and $_.StartMode -ne 'Disabled' } | ForEach-Object Name)
+    $r.Tasks=@(Get-ScheduledTask | Where-Object { $_.TaskPath -match '\\(Customer Experience Improvement Program|Maps|XblGameSave)\\$' -or $_.TaskName -in 'Microsoft Compatibility Appraiser','ProgramDataUpdater','FamilySafetyMonitor','FamilySafetyRefreshTask' } | ForEach-Object { $_.TaskPath+$_.TaskName })
+    $r.Passed=[bool]($r.EnableFeeds -eq 0 -and ($r.Apps.Count+$r.Services.Count+$r.Tasks.Count) -eq 0)
+  } catch { $r.Error=$_.Exception.Message }
+  $r
+}
 $rdp=Get-CimInstance -Namespace root/cimv2/TerminalServices -ClassName Win32_TSGeneralSetting -Filter "TerminalName='RDP-tcp'"
 $cert=Get-ChildItem Cert:\LocalMachine\'Remote Desktop' | Where-Object Thumbprint -eq $rdp.SSLCertificateSHA1Hash
 $sha=[Security.Cryptography.SHA256]::Create()
@@ -58,10 +70,13 @@ AppliedState=Get-Content 'C:\ProgramData\Tiny11Template\day2-state\state.json' -
 ScsiObservation=Get-Content 'C:\ProgramData\Tiny11Template\scsi-boot-driver-observation.json' -Raw | ConvertFrom-Json
 Services=Get-CimInstance Win32_Service | Where-Object { $_.Name -match 'qemu|cloudbase|TermService' } | Select-Object Name,State,StartMode,PathName
 RDPPolicy=Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' | Select-Object fDenyTSConnections
+RDPForcedByPolicy=(Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -ErrorAction SilentlyContinue).fDenyTSConnections -eq 0
+LockoutThreshold=[string](& net.exe accounts | Select-String '^Lockout threshold:\s+(.+)$').Matches[0].Groups[1].Value.Trim()
 RDPListener=Get-NetTCPConnection -LocalPort 3389 -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,State
 RDPFirewall=Get-NetFirewallRule -Name 'RemoteDesktop*' | Select-Object Name,@{n='Enabled';e={[string]$_.Enabled}},Direction,Action
 RDPCertificateBinding=$rdp | Select-Object SSLCertificateSHA1Hash,SecurityLayer,UserAuthenticationRequired
 EdgeProbe=Test-EdgeProbe
+CleanupLeftovers=Get-CleanupLeftovers
 RDPCertificateSHA256=if($cert){[BitConverter]::ToString($sha.ComputeHash($cert.RawData)).Replace('-','')}
 }
 $result | ConvertTo-Json -Depth 12 -Compress

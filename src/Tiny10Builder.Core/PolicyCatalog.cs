@@ -41,7 +41,18 @@ public static class PolicyCatalog
                 User(@"Software\Microsoft\InputPersonalization\TrainedDataStore", "HarvestContacts", 0);
                 break;
             case "widgets":
-                Machine(@"Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0);
+                Machine(@"Policies\Microsoft\Windows\Windows Feeds", "EnableFeeds", 0);
+                break;
+            case "taskbar":
+                Machine(@"Microsoft\Windows\CurrentVersion\Policies\Explorer", "HideSCAMeetNow", 1);
+                User(@"Software\Policies\Microsoft\Windows\Explorer", "HidePeopleBar", 1);
+                User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCortanaButton", 0);
+                User(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowTaskViewButton", 0);
+                User(@"Software\Microsoft\Windows\CurrentVersion\Search", "SearchboxTaskbarMode", 1);
+                break;
+            case "security-ui":
+                Machine(@"Policies\Microsoft\Windows Defender Security Center\Systray", "HideSystray", 1);
+                Machine(@"Policies\Microsoft\Windows Defender Security Center\Notifications", "DisableNotifications", 1);
                 break;
             case "search":
                 User(@"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1);
@@ -71,4 +82,9 @@ public static class PolicyCatalog
         }
         return values;
     }
+
+    /// <summary>Existing registry values that the option deletes from the offline image; empty for options that delete none.</summary>
+    public static IReadOnlyList<PolicyValueRemoval> RemovalsForOption(string id) => id == "onedrive-files"
+        ? [new(PolicyHive.DefaultUser, @"Software\Microsoft\Windows\CurrentVersion\Run", "OneDriveSetup")]
+        : [];
 }

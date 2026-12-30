@@ -8,7 +8,7 @@ public enum CleanupPreset { Balanced, Minimal, Original, Custom }
 public enum BuildFlavor { Regular, Core }
 public enum BuildMode { Tiny11, Tiny11Core, Custom }
 public enum TemplateProfile { None, ProxmoxCloudbaseInit }
-public enum OptionKind { App, Feature, Capability, Policy, File }
+public enum OptionKind { App, Feature, Capability, Policy, File, Service, ScheduledTask }
 public enum PolicyHive { Software, DefaultUser, System }
 public enum ImageItemKind { ProvisionedApp, SystemApp, Feature, Capability, Package, Service, ComponentPayload }
 public enum ExpertActionMode { Disable, Remove }
@@ -50,6 +50,7 @@ public sealed record BuildResult(string IsoPath, string Sha256, string ReportPat
     public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 public sealed record PolicyValue(PolicyHive Hive, string Key, string Name, object Value);
+public sealed record PolicyValueRemoval(PolicyHive Hive, string Key, string Name);
 
 public sealed record BuildRecipe
 {
