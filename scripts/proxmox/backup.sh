@@ -68,7 +68,10 @@ qm config "$VMID" >"$R/source-before.conf"
 if grep -Eq "$IDENTITY_RE" "$R/source-before.conf"; then
   die "source config carries template/cloud-init identity settings (nothing was changed)" 1
 fi
-qm set "$VMID" --ide2 none,media=cdrom --ide0 local-lvm:cloudinit --citype configdrive2 --boot order=scsi0
+# An existing cloud-init drive is kept: Proxmox refuses to allocate it twice, for example when a failed backup is repeated.
+CLOUDINIT=(--ide0 local-lvm:cloudinit)
+if grep -Eq "^ide0: [^,]*vm-$VMID-cloudinit" "$R/source-before.conf"; then CLOUDINIT=(); fi
+qm set "$VMID" --ide2 none,media=cdrom ${CLOUDINIT[@]+"${CLOUDINIT[@]}"} --citype configdrive2 --boot order=scsi0
 # Re-capture and re-check the final config, including the boot order.
 qm config "$VMID" >"$R/source.conf"
 if grep -Eq "$IDENTITY_RE" "$R/source.conf"; then

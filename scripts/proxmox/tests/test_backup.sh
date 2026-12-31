@@ -74,7 +74,7 @@ run bash "$S" 9200 "$WORK"
 assert_rc 0
 assert_eq "$(grep '^vzdump' "$STUB_LOG")" "vzdump 9200 --mode stop --compress zstd --zstd 1 --bwlimit 65536 --remove 0 --script /bin/true --dumpdir $WORK/dump"
 assert_eq "$(grep -c '^vzdump' "$STUB_LOG")" 1
-assert_eq "$(grep '^qm set' "$STUB_LOG")" "qm set 9200 --ide2 none,media=cdrom --ide0 local-lvm:cloudinit --citype configdrive2 --boot order=scsi0"
+assert_eq "$(grep '^qm set' "$STUB_LOG")" "qm set 9200 --ide2 none,media=cdrom --citype configdrive2 --boot order=scsi0"
 assert_eq "$(grep -c '^boot:' "$WORK"/backup-*/source.conf)" 1
 assert_eq "$(grep '^boot:' "$WORK"/backup-*/source.conf)" "boot: order=scsi0"
 assert_logged '^zstd -t '
@@ -85,6 +85,12 @@ R=''; for d in "$WORK"/backup-*; do R=$d; done
 assert_eq "$(cat "$R/result.txt")" BACKUP_PASS
 assert_file "$R/archive.sha256"; assert_file "$R/source.conf"; assert_file "$R/scsi-before.sha256"
 assert_eq "$(cat "$R/exit")" 0
+
+new_case backup-adds-a-missing-cloudinit-drive
+make_evidence "$WORK"
+grep -v '^ide0:' "$STUB_DIR/default.conf" >"$T/no-ci.conf"
+STUB_QM_CONFIG="$T/no-ci.conf" run bash "$S" 9200 "$WORK"
+assert_rc 0; assert_logged '^qm set 9200 .*--ide0 local-lvm:cloudinit'
 
 new_case backup-hash-mismatch
 make_evidence "$WORK"
